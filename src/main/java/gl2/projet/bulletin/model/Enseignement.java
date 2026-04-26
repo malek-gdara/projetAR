@@ -1,8 +1,7 @@
 package gl2.projet.bulletin.model;
 
-import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-
+import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,15 +13,12 @@ public class Enseignement {
     private Long id;
 
     private String titre;
-    private Integer coefficient;   // <-- correction ici
+    private Integer coefficient;
     private String description;
-    @ManyToMany
-    @JoinTable(
-            name = "enseignement_enseignant",
-            joinColumns = @JoinColumn(name = "enseignement_id"),
-            inverseJoinColumns = @JoinColumn(name = "enseignant_id")
-    )
-    private List<Enseignant> enseignants;
+
+    @JsonIgnore
+    @OneToMany(mappedBy = "enseignement")
+    private List<EnseignantEnseignement> enseignantEnseignements;
 
     @ManyToMany(mappedBy = "enseignements")
     @JsonIgnore
@@ -36,7 +32,6 @@ public class Enseignement {
         this.description = description;
     }
 
-    // Getters et Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -48,8 +43,9 @@ public class Enseignement {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
-    public List<Enseignant> getEnseignants() { return enseignants; }
-    public void setEnseignants(List<Enseignant> enseignants) { this.enseignants = enseignants; }
+
+    public List<EnseignantEnseignement> getEnseignantEnseignements() { return enseignantEnseignements; }
+    public void setEnseignantEnseignements(List<EnseignantEnseignement> enseignantEnseignements) { this.enseignantEnseignements = enseignantEnseignements; }
 
     public List<Filiere> getFilieres() { return filieres; }
     public void setFilieres(List<Filiere> filieres) { this.filieres = filieres; }

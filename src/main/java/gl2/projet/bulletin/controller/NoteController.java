@@ -1,53 +1,56 @@
 package gl2.projet.bulletin.controller;
 
+import gl2.projet.bulletin.model.BulletinDTO;
 import gl2.projet.bulletin.model.Note;
-import gl2.projet.bulletin.repository.NoteRepository;
+import gl2.projet.bulletin.service.NoteService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/notes")
 public class NoteController {
 
-    private final NoteRepository noteRepository;
+    private final NoteService noteService;
 
-    public NoteController(NoteRepository noteRepository) {
-        this.noteRepository = noteRepository;
+    public NoteController(NoteService noteService) {
+        this.noteService = noteService;
     }
 
-    // 🔹 GET : afficher toutes les notes
+    // GET : toutes les notes
     @GetMapping
     public List<Note> getAllNotes() {
-        return noteRepository.findAll();
+        return noteService.getAllNotes();
     }
 
-    // 🔹 POST : ajouter une note
-    @PostMapping
-    public Note addNote(@RequestBody Note note) {
-        return noteRepository.save(note);
+    // GET : notes d'un étudiant
+    @GetMapping("/etudiant/{etudiantId}")
+    public List<Note> getNotesByEtudiant(@PathVariable Long etudiantId) {
+        return noteService.getNotesByEtudiant(etudiantId);
     }
 
-    // 🔹 PUT : mise à jour complète d’une note
+    // GET : bulletin complet d'un étudiant
+    @GetMapping("/bulletin/{etudiantId}")
+    public BulletinDTO getBulletin(@PathVariable Long etudiantId) {
+        return noteService.getBulletin(etudiantId);
+    }
+
+    // POST : prof saisit une note
+    @PostMapping("/enseignant/{enseignantId}")
+    public Note addNote(@RequestBody Note note, @PathVariable Long enseignantId) {
+        return noteService.addNote(note, enseignantId);
+    }
+
+    // PUT : modifier une note
     @PutMapping("/{id}")
-    public ResponseEntity<Note> updateNote(@PathVariable Long id, @RequestBody Note newNote) {
-        return noteRepository.findById(id)
-                .map(note -> {
-                    note.setNoteDs(newNote.getNoteDs());
-                    note.setNoteTp(newNote.getNoteTp());
-                    note.setNoteExamen(newNote.getNoteExamen());
-                    note.setEtudiant(newNote.getEtudiant());
-                    note.setEnseignement(newNote.getEnseignement());
-                    return ResponseEntity.ok(noteRepository.save(note));
-                })
-                .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<Note> updateNote(@PathVariable Long id, @RequestBody Note note) {
+        return ResponseEntity.ok(noteService.updateNote(id, note));
     }
 
-    // 🔹 DELETE : supprimer une note
+    // DELETE : supprimer une note
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteNote(@PathVariable Long id) {
-        noteRepository.deleteById(id);
+        noteService.deleteNote(id);
         return ResponseEntity.noContent().build();
     }
 }

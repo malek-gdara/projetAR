@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Saisie des Notes</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background: #f5f5f5; }
+        h1 { color: #2c3e50; }
+        .form-group { margin: 10px 0; }
+        label { font-weight: bold; }
+        input { padding: 8px; width: 200px; margin-left: 10px; border-radius: 5px; border: 1px solid #ccc; }
+        button { padding: 10px 20px; background: #2c3e50; color: white; border: none; border-radius: 5px; cursor: pointer; margin-top: 10px; }
+        button:hover { background: #34495e; }
+        table { border-collapse: collapse; width: 100%; margin-top: 20px; background: white; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #2c3e50; color: white; }
+        tr:hover { background: #f0f0f0; }
+        .success { color: green; font-weight: bold; }
+        .error { color: red; font-weight: bold; }
+        #section-notes { display: none; }
+        .info-prof { background: white; padding: 15px; border-radius: 10px; margin: 15px 0; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+<h1>🎓 Saisie des Notes — Espace Professeur</h1>
+
+<!-- Étape 1 : Identification -->
+<div id="section-identification">
+    <h2>Étape 1 : Identification</h2>
+    <div class="form-group">
+        <label>ID Professeur :</label>
+        <input type="number" id="profId" placeholder="Ex: 1"/>
+    </div>
+    <div class="form-group">
+        <label>ID Enseignement :</label>
+        <input type="number" id="enseignementId" placeholder="Ex: 1"/>
+    </div>
+    <button onclick="chargerEtudiants()">Charger les étudiants</button>
+    <p id="msg-identification" class="error"></p>
+</div>
+
+<!-- Étape 2 : Saisie des notes -->
+<div id="section-notes">
+    <div class="info-prof" id="info-prof"></div>
+    <h2>Étape 2 : Saisie des Notes</h2>
+    <table>
+        <thead>
+        <tr>
+            <th>Étudiant</th>
+            <th id="col-ds" style="display:none">Note DS</th>
+            <th id="col-tp" style="display:none">Note TP</th>
+            <th id="col-examen" style="display:none">Note Examen</th>
+        </tr>
+        </thead>
+        <tbody id="table-etudiants"></tbody>
+    </table>
+    <button onclick="envoyerNotes()">✅ Envoyer les notes</button>
+    <p id="msg-notes"></p>
+    <br>
+    <button onclick="reset()">🔄 Nouvelle saisie</button>
+</div>
+
+<script>
+    let typeIntervention = '';
+    let etudiants = [];
+    let profId = 0;
+    let enseignementId = 0;
+
+    async function chargerEtudiants() {
+        profId = document.getElementById('profId').value;
+        enseignementId = document.getElementById('enseignementId').value;
+        const msg = document.getElementById('msg-identification');
+
+        if (!profId || !enseignementId) {
+            msg.textContent = '⚠️ Veuillez entrer votre ID et l\'ID de l\'enseignement !';
+            return;
+        }
+
+        // Récupérer le prof
+        const repProf = await fetch(`/api/enseignants/${profId}`);
+        if (!repProf.ok) { msg.textContent = '❌ Professeur introuvable !'; return; }
+        const prof = await repProf.json();
+
+        // Récupérer le typeIntervention depuis EnseignantEnseignement
+        const repType = await fetch(`/api/enseignants/${profId}/typeIntervention/${enseignementId}`);
+        if (!repType.ok) {
+            msg.textContent = '❌ Ce professeur n\'est pas assigné à cet enseignement !';
+            return;
+        }
+        typeIntervention = await repType.json();
+
+        // Récupérer tous les étudiants
+        const repEtudiants = await fetch(`/api/etudiants`);
+        etudiants = await repEtudiants.json();
+
+        // Afficher les colonnes selon typeIntervention
+        if (typeIntervention === 'COURS') {
+            document.getElementById('col-ds').style.display = '';
+            document.getElementById('col-examen').style.display = '';
+            document.getElementById('col-tp').style.display = 'none';
+        } else if (typeIntervention === 'TP') {
+            document.getElementById('col-tp').style.display = '';
+            document.getElementById('col-ds').style.display = 'none';
+            document.getElementById('col-examen').style.display = 'none';
+        }
+
+        // Remplir le tableau
+        const tbody = document.getElementById('table-etudiants');
+        tbody.innerHTML = '';
+        etudiants.forEach(e => {
+            let row = `<tr><td>${e.prenom} ${e.nom}</td>`;
+            if (typeIntervention === 'COURS') {
+                row += `<td><input type="number" id="ds-${e.id}" min="0" max="20" step="0.25" placeholder="0-20"/></td>`;
+                row += `<td><input type="number" id="examen-${e.id}" min="0" max="20" step="0.25" placeholder="0-20"/></td>`;
+            } else {
+                row += `<td><input type="number" id="tp-${e.id}" min="0" max="20" step="0.25" placeholder="0-20"/></td>`;
+            }
+            row += `</tr>`;
+            tbody.innerHTML += row;
+        });
+
+        document.getElementById('info-prof').innerHTML =
+            `👨‍🏫 <b>Prof :</b> ${prof.prenom} ${prof.nom} | <b>Type :</b> ${typeIntervention}`;
+        document.getElementById('section-notes').style.display = 'block';
+        msg.textContent = '';
+    }
+
+    async function envoyerNotes() {
+        const msg = document.getElementById('msg-notes');
+        let success = 0;
+
+        for (const e of etudiants) {
+            let note = {
+                etudiant: { id: e.id },
+                enseignement: { id: parseInt(enseignementId) },
+                session: "Principale"
+            };
+
+            if (typeIntervention === 'COURS') {
+                const ds = document.getElementById(`ds-${e.id}`).value;
+                const examen = document.getElementById(`examen-${e.id}`).value;
+                if (ds) note.noteDs = parseFloat(ds);
+                if (examen) note.noteExamen = parseFloat(examen);
+            } else {
+                const tp = document.getElementById(`tp-${e.id}`).value;
+                if (tp) note.noteTp = parseFloat(tp);
+            }
+
+            const rep = await fetch(`/api/notes/enseignant/${profId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(note)
+            });
+            if (rep.ok) success++;
+        }
+
+        msg.className = 'success';
+        msg.textContent = `✅ ${success} notes envoyées avec succès !`;
+    }
+
+    function reset() {
+        document.getElementById('section-notes').style.display = 'none';
+        document.getElementById('section-identification').style.display = 'block';
+        document.getElementById('etudiantId') && (document.getElementById('etudiantId').value = '');
+        document.getElementById('profId').value = '';
+        document.getElementById('enseignementId').value = '';
+        document.getElementById('msg-notes').textContent = '';
+    }
+</script>
+
+</body>
+</html>

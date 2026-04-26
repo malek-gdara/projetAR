@@ -1,52 +1,47 @@
 package gl2.projet.bulletin.controller;
 
 import gl2.projet.bulletin.model.Filiere;
-import gl2.projet.bulletin.repository.FiliereRepository;
+import gl2.projet.bulletin.service.FiliereService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/filieres")
 public class FiliereController {
 
-    private final FiliereRepository filiereRepository;
+    private final FiliereService filiereService;
 
-    public FiliereController(FiliereRepository filiereRepository) {
-        this.filiereRepository = filiereRepository;
+    public FiliereController(FiliereService filiereService) {
+        this.filiereService = filiereService;
     }
 
     @GetMapping
     public List<Filiere> getAllFilieres() {
-        return filiereRepository.findAll();
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEntity<Filiere> getFiliereById(@PathVariable Long id) {
-        return filiereRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        return filiereService.getAllFilieres();
     }
 
     @PostMapping
     public Filiere addFiliere(@RequestBody Filiere filiere) {
-        return filiereRepository.save(filiere);
+        return filiereService.addFiliere(filiere);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Filiere> updateFiliere(@PathVariable Long id, @RequestBody Filiere newFiliere) {
-        return filiereRepository.findById(id)
-                .map(filiere -> {
-                    filiere.setNom(newFiliere.getNom());
-                    return ResponseEntity.ok(filiereRepository.save(filiere));
-                })
-                .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<Filiere> updateFiliere(@PathVariable Long id, @RequestBody Filiere filiere) {
+        return ResponseEntity.ok(filiereService.updateFiliere(id, filiere));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteFiliere(@PathVariable Long id) {
-        filiereRepository.deleteById(id);
+        filiereService.deleteFiliere(id);
         return ResponseEntity.noContent().build();
+    }
+
+    // Lier un enseignement à une filière
+    @PostMapping("/{filiereId}/enseignements/{enseignementId}")
+    public ResponseEntity<Filiere> addEnseignementToFiliere(
+            @PathVariable Long filiereId,
+            @PathVariable Long enseignementId) {
+        return ResponseEntity.ok(filiereService.addEnseignementToFiliere(filiereId, enseignementId));
     }
 }

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Bulletin de Notes</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background: #f5f5f5; }
+        h1 { color: #2c3e50; }
+        .form-group { margin: 10px 0; }
+        label { font-weight: bold; }
+        input { padding: 8px; width: 200px; margin-left: 10px; border-radius: 5px; border: 1px solid #ccc; }
+        button { padding: 10px 20px; background: #2c3e50; color: white; border: none; border-radius: 5px; cursor: pointer; margin-top: 10px; }
+        button:hover { background: #34495e; }
+        table { border-collapse: collapse; width: 100%; margin-top: 20px; background: white; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #2c3e50; color: white; }
+        tr:hover { background: #f0f0f0; }
+        .null { color: #aaa; font-style: italic; }
+        .moyenne { font-weight: bold; color: #27ae60; }
+        .moyenne-fail { font-weight: bold; color: #e74c3c; }
+        .info-etudiant { background: white; padding: 20px; border-radius: 10px; margin: 20px 0; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .info-etudiant h2 { color: #2c3e50; margin: 0; }
+        .info-etudiant p { color: #7f8c8d; margin: 5px 0; }
+        #section-bulletin { display: none; }
+        .error { color: red; font-weight: bold; }
+        .moyenne-generale { background: #2c3e50; color: white; padding: 15px; border-radius: 10px; margin-top: 20px; text-align: center; font-size: 1.2em; }
+    </style>
+</head>
+<body>
+
+<h1>📋 Bulletin de Notes — Espace Étudiant</h1>
+
+<!-- Étape 1 : Identification -->
+<div id="section-identification">
+    <h2>Entrez votre ID étudiant</h2>
+    <div class="form-group">
+        <label>ID Étudiant :</label>
+        <input type="number" id="etudiantId" placeholder="Ex: 1"/>
+    </div>
+    <button onclick="chargerBulletin()">📋 Voir mon bulletin</button>
+    <p id="msg-error" class="error"></p>
+</div>
+
+<!-- Bulletin -->
+<div id="section-bulletin">
+    <div class="info-etudiant">
+        <h2 id="nom-etudiant"></h2>
+        <p id="filiere-etudiant"></p>
+    </div>
+
+    <table>
+        <thead>
+        <tr>
+            <th>Matière</th>
+            <th>Coefficient</th>
+            <th>Note DS</th>
+            <th>Note TP</th>
+            <th>Note Examen</th>
+            <th>Moyenne</th>
+        </tr>
+        </thead>
+        <tbody id="table-notes"></tbody>
+    </table>
+
+    <div class="moyenne-generale" id="moyenne-generale"></div>
+
+    <br>
+    <button onclick="reset()">🔄 Consulter un autre bulletin</button>
+</div>
+
+<script>
+    async function chargerBulletin() {
+        const etudiantId = document.getElementById('etudiantId').value;
+        const msg = document.getElementById('msg-error');
+
+        if (!etudiantId) {
+            msg.textContent = '⚠️ Veuillez entrer votre ID !';
+            return;
+        }
+
+        const rep = await fetch(`/api/notes/bulletin/${etudiantId}`);
+        if (!rep.ok) {
+            msg.textContent = '❌ Étudiant introuvable ou non inscrit !';
+            return;
+        }
+
+        const bulletin = await rep.json();
+
+        // Infos étudiant
+        document.getElementById('nom-etudiant').textContent = '👤 ' + bulletin.etudiant;
+        document.getElementById('filiere-etudiant').textContent = '🎓 Filière : ' + bulletin.filiere;
+
+        // Remplir le tableau
+        const tbody = document.getElementById('table-notes');
+        tbody.innerHTML = '';
+
+        let totalPoints = 0;
+        let totalCoeff = 0;
+        let moyenneComplete = true;
+
+        bulletin.notes.forEach(note => {
+            const ds = note.noteDs !== null ? note.noteDs : '<span class="null">—</span>';
+            const tp = note.noteTp !== null ? note.noteTp : '<span class="null">—</span>';
+            const examen = note.noteExamen !== null ? note.noteExamen : '<span class="null">—</span>';
+
+            let moyenneCell = '<span class="null">En attente</span>';
+            if (note.moyenne !== null) {
+                const cls = note.moyenne >= 10 ? 'moyenne' : 'moyenne-fail';
+                moyenneCell = `<span class="${cls}">${note.moyenne}</span>`;
+                totalPoints += note.moyenne * note.coefficient;
+                totalCoeff += note.coefficient;
+            } else {
+                moyenneComplete = false;
+            }
+
+            tbody.innerHTML += `<tr>
+                <td><b>${note.matiere}</b></td>
+                <td>${note.coefficient}</td>
+                <td>${ds}</td>
+                <td>${tp}</td>
+                <td>${examen}</td>
+                <td>${moyenneCell}</td>
+            </tr>`;
+        });
+
+        // Moyenne générale
+        const mgDiv = document.getElementById('moyenne-generale');
+        if (moyenneComplete && totalCoeff > 0) {
+            const mg = (totalPoints / totalCoeff).toFixed(2);
+            const mention = mg >= 16 ? 'Très Bien' : mg >= 14 ? 'Bien' : mg >= 12 ? 'Assez Bien' : mg >= 10 ? 'Passable' : 'Insuffisant';
+            mgDiv.textContent = `📊 Moyenne Générale : ${mg}/20 — ${mention}`;
+            mgDiv.style.background = mg >= 10 ? '#27ae60' : '#e74c3c';
+        } else {
+            mgDiv.textContent = '📊 Moyenne Générale : En attente de toutes les notes';
+            mgDiv.style.background = '#7f8c8d';
+        }
+
+        document.getElementById('section-bulletin').style.display = 'block';
+        document.getElementById('section-identification').style.display = 'none';
+        msg.textContent = '';
+    }
+
+    function reset() {
+        document.getElementById('section-bulletin').style.display = 'none';
+        document.getElementById('section-identification').style.display = 'block';
+        document.getElementById('etudiantId').value = '';
+    }
+</script>
+
+</body>
+</html>
